@@ -128,7 +128,7 @@ Thứ tự phụ thuộc module: [`DEPENDENCIES.md`](../plans/DEPENDENCIES.md).
 | Nhập nội bộ | `/trading/inbound` (local) |
 | Xuất kho / chuyển đối tác | `/trading/partner-outbound`, `/trading/issues` |
 | Phê duyệt xuất | `/trading/approvals` (Flowable) |
-| Nhận hàng liên DN | `/trading/receivings/create` → confirm → hiện ở `/trading/inbound` |
+| Nhận hàng liên DN | `/trading/inbound/new?kind=nexora` → confirm → hiện ở `/trading/inbound` |
 | Chuyển kho / kiểm kê / bán | `/trading/transfers`, stocktakes, sales / POS |
 
 Quy tắc quan trọng:
@@ -240,7 +240,7 @@ node deploy/scripts/check-ab-link.mjs
 | Duyệt xuất: inbox `/trading/approvals` trống | BPMN cũ gắn `issue_approver` | `deploy-flowable.sh … --force` + đồng bộ candidate group |
 | Xuất confirm rồi B không thấy | Outbound `OUTBOUND_UNAVAILABLE` (DNS `*.nexora.test` / `127.0.0.1` trong container) | Sửa endpoint → `host.docker.internal`; xem outbox `transfer.announced.v1` |
 | B nhận 403 `WRONG_RECIPIENT` | Trust id env ≠ recipient trong envelope | Đồng bộ issuer id env ↔ DB |
-| B “không thấy nhập” dù ACK OK | Nhầm màn hình | Thông báo chờ nhận: **`/trading/receivings/create`**; `/trading/inbound` chỉ phiếu đã tạo |
+| B “không thấy nhập” dù ACK OK | Nhầm màn hình | Thông báo chờ nhận: **`/trading/inbound/new?kind=nexora`**; `/trading/inbound` chỉ phiếu đã tạo |
 
 ---
 
@@ -270,7 +270,7 @@ sequenceDiagram
 2. **A:** `/trading/partner-outbound` (hoặc issues) → xuất tới Partner B → submit.  
 3. **A:** `/trading/approvals` → duyệt → quay lại phiếu → **Confirm**.  
 4. Kiểm tra outbox A: `transfer.announced.v1` = `delivered` (không `retry_due` / `dead_letter`).  
-5. **B:** `/trading/receivings/create` → chọn thông báo → số thực nhận → tạo → confirm.  
+5. **B:** `/trading/inbound/new?kind=nexora` → chọn thông báo → số thực nhận → tạo → confirm.  
 6. **B:** `/trading/inbound` thấy phiếu nhận; tồn tăng theo actual.  
 
 Luồng hàng chi tiết / checklist G0–G8: [`ab-goods-flows.md`](../../deploy/scenarios/ab-goods-flows.md).
@@ -387,7 +387,7 @@ Chưa sẵn sàng? Làm §5 trước, rồi quay lại §7.
 | | |
 | --- | --- |
 | **Nói gì** | “B đã ‘nghe’ thấy chuyến hàng. Nhưng cộng tồn chỉ khi người B xác nhận số thực nhận — tránh tin nhắn ảo.” |
-| **Làm gì** | B → **`/trading/receivings/create`** → chọn thông báo từ A → nhập số thực nhận → tạo phiếu → **Confirm**. |
+| **Làm gì** | B → **`/trading/inbound/new?kind=nexora`** → chọn thông báo từ A → nhập số thực nhận → tạo phiếu → **Confirm**. |
 | **Lưu ý** | `/trading/inbound` chỉ hiện phiếu **đã tạo**; thông báo chờ nhận nằm ở màn **Tạo receiving**. |
 | **PASS** | B có phiếu nhận (`RC-…`); tồn B tăng theo số actual. |
 

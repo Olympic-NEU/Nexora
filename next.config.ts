@@ -119,6 +119,20 @@ const nextConfig: NextConfig = {
         destination: "/inventory/balances",
         permanent: false,
       },
+      {
+        source: "/inventory",
+        destination: "/inventory/warehouses",
+        permanent: false,
+      },
+      // Legacy trading/sales paths → canonical surfaces (single source of truth; no per-route stubs).
+      { source: "/orders/new", destination: "/pos", permanent: false },
+      { source: "/trading/sales", destination: "/orders", permanent: false },
+      { source: "/trading/sales/create", destination: "/pos", permanent: false },
+      { source: "/trading/sales/:id", destination: "/orders/:id", permanent: false },
+      { source: "/trading/receipts", destination: "/trading/inbound?sourceKind=local", permanent: false },
+      { source: "/trading/receivings", destination: "/trading/inbound?sourceKind=nexora", permanent: false },
+      { source: "/trading/receivings/create", destination: "/trading/inbound/new?kind=nexora", permanent: false },
+      { source: "/trading/receivings/:id", destination: "/trading/inbound/:id?kind=nexora", permanent: false },
     ];
   },
   turbopack: {
