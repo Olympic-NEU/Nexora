@@ -16,9 +16,10 @@ const root = resolve(import.meta.dirname, "..");
 const source = resolve(root, "instances", `${instance}.env.example`);
 const target = resolve(root, "instances", `${instance}.env`);
 
-function ensureIssuerUuid(text) {
+function ensureIssuerUuid(text, { preserveExisting = false } = {}) {
   const env = parseEnv(text);
-  if (env.NEXORA_ISSUER_INSTANCE_ID && isUuid(env.NEXORA_ISSUER_INSTANCE_ID)) {
+  const existing = env.NEXORA_ISSUER_INSTANCE_ID?.trim();
+  if (existing && (isUuid(existing) || (preserveExisting && !existing.startsWith("CHANGE_ME_")))) {
     return text;
   }
   const trustId = resolveInstanceTrustId({
@@ -62,6 +63,7 @@ try {
       /ALLOW_LOCAL_FEDERATION_URLS=/m.test(current)
         ? current
         : `${current.trimEnd()}\nALLOW_LOCAL_FEDERATION_URLS=true\n`,
+      { preserveExisting: true },
     );
     if (next !== current) {
       writeFileSync(target, next, { mode: 0o600 });
