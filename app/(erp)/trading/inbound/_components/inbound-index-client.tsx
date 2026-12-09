@@ -9,7 +9,7 @@ import { ListFilters, type FilterField } from "@/app/components/ui/list-filters"
 import { PageHeader } from "@/app/components/ui/page-header";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
-import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
+import { useTradingSync } from "@/app/lib/use-trading-sync";
 
 type InboundRow = {
   id: string;
@@ -126,8 +126,8 @@ export function InboundIndexClient() {
     [t],
   );
 
+  // Background refreshes keep the current rows on screen (no loading flash).
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const qs = new URLSearchParams();
@@ -146,7 +146,6 @@ export function InboundIndexClient() {
   }, [filters, t]);
 
   const loadPending = useCallback(async () => {
-    setPendingLoading(true);
     setPendingError(null);
     try {
       const res = await adminApi("/api/v1/receivings?options=1");
@@ -177,7 +176,7 @@ export function InboundIndexClient() {
     };
   }, [load, loadPending]);
 
-  useRefreshOnFocus(() => {
+  useTradingSync(() => {
     void load();
     void loadPending();
   });

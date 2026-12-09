@@ -9,7 +9,7 @@ import { PageHeader } from "@/app/components/ui/page-header";
 import { adminApi } from "@/app/lib/admin-api";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { toastError, toastSuccess } from "@/app/lib/toast";
-import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
+import { useTradingSync } from "@/app/lib/use-trading-sync";
 
 type ApprovalLineSummary = {
   lineNo: number;
@@ -72,7 +72,7 @@ export function ApprovalsClient() {
     };
   }, [refresh]);
 
-  useRefreshOnFocus(() =>
+  useTradingSync(() =>
     refresh().catch((cause: Error) => {
       setError(cause.message);
     }),
