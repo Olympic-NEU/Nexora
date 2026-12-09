@@ -133,6 +133,58 @@ export function LotJourneyClient({
   const linkedIds = new Set(graph?.edges.flatMap((edge) =>
     [edge.fromEventId, ...(edge.toEventId ? [edge.toEventId] : [])]) ?? []);
 
+  type TimelineStep = {
+    key: string;
+    title: string;
+    badge: string;
+    verified: boolean;
+    occurredAt: string;
+    location: string;
+    detail: string;
+    documentId: string | null;
+  };
+  const nodeDocIds = new Set(nodes.map((node) => node.source.documentId).filter(Boolean));
+  const carriedSteps: TimelineStep[] = graph && carriedHistory
+    ? graph.custodyTrail.flatMap((hop, index) => {
+      if (hop.transferId && nodeDocIds.has(hop.transferId)) return [];
+      const fromName = graph.participantNames[hop.issuerInstanceId] ?? hop.organizationName ?? "Đơn vị chưa rõ tên";
+      const nextHop = graph.custodyTrail[index + 1];
+      const toIssuer = nextHop?.issuerInstanceId ?? graph.currentInstanceId ?? "";
+      const toName = (toIssuer && graph.participantNames[toIssuer]) || nextHop?.organizationName || "Đơn vị tiếp nhận";
+      return [{
+        key: `custody-${hop.transferId || index}-${hop.occurredAt}`,
+        title: `Chuyển hàng: ${fromName} → ${toName}`,
+        badge: "Lịch sử chặng trước",
+        verified: false,
+        occurredAt: hop.occurredAt,
+        location: `${fromName} → ${toName}`,
+        detail: "Chặng chuyển giao trước đó được đính kèm theo hồ sơ lô từ đối tác.",
+        documentId: hop.transferId || null,
+      }];
+    })
+    : [];
+  const nodeSteps: TimelineStep[] = nodes.map((node) => {
+    const actorName = graph?.participantNames[node.issuerInstanceId] ?? "Đơn vị chưa rõ tên";
+    const currentName = graph?.currentInstanceId ? graph.participantNames[graph.currentInstanceId] : null;
+    const isPartnerAnnounce = node.eventType === "transfer.announced.v1" && currentName && actorName !== currentName;
+    return {
+      key: node.eventId,
+      title: isPartnerAnnounce
+        ? `${eventNames[node.eventType]}: ${actorName} → ${currentName}`
+        : (eventNames[node.eventType] ?? "Bước truy xuất"),
+      badge: node.verificationState === "local_verified" ? "Chứng từ tại đơn vị" : "Thông tin từ đối tác",
+      verified: node.verificationState === "local_verified",
+      occurredAt: node.occurredAt,
+      location: isPartnerAnnounce ? `${actorName} → ${currentName}` : actorName,
+      detail: linkedIds.has(node.eventId)
+        ? "Có liên kết truy xuất tới bước nguồn"
+        : "Bước trong lịch sử lô; chưa xác nhận liên kết trực tiếp",
+      documentId: node.source.documentId,
+    };
+  });
+  const timelineSteps = [...carriedSteps, ...nodeSteps].sort((a, b) =>
+    a.occurredAt.localeCompare(b.occurredAt) || a.key.localeCompare(b.key));
+
   return <section
     id="hanh-trinh-lo"
     className={
@@ -181,24 +233,23 @@ export function LotJourneyClient({
       </div>
       <h3 className="mt-7 font-semibold text-foreground">Chi tiết các sự kiện truy xuất</h3>
       <ol className="relative mt-6 ml-3 border-l-2 border-sky-200 pl-7 dark:border-sky-900">
-        {nodes.map((node, index) => <li key={node.eventId} className="relative pb-7 last:pb-0">
+        {timelineSteps.map((step, index) => <li key={step.key} className="relative pb-7 last:pb-0">
           <span className="absolute -left-[2.32rem] top-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-sky-300 bg-card text-[10px] font-semibold text-sky-700 dark:border-sky-700 dark:text-sky-200">{index + 1}</span>
           <div className="rounded-xl border border-border bg-background p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="font-semibold text-foreground">{eventNames[node.eventType] ?? "Bước truy xuất"}</p>
-              <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${node.verificationState === "local_verified"
+              <p className="font-semibold text-foreground">{step.title}</p>
+              <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${step.verified
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
                 : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>
-                {node.verificationState === "local_verified" ? "Chứng từ tại đơn vị" : "Thông tin từ đối tác"}</span>
+                {step.badge}</span>
             </div>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><Clock3 className="h-4 w-4" aria-hidden="true" />
-              {new Date(node.occurredAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
+              {new Date(step.occurredAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPinned className="h-4 w-4" aria-hidden="true" />
-              {graph.participantNames[node.issuerInstanceId] ?? "Đơn vị chưa rõ tên"}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{linkedIds.has(node.eventId)
-              ? "Có liên kết truy xuất tới bước nguồn" : "Bước trong lịch sử lô; chưa xác nhận liên kết trực tiếp"}</p>
-            {node.source.documentId && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Mã chứng từ kỹ thuật</summary>
-              <span className="break-all">{node.source.documentId}</span></details>}
+              {step.location}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{step.detail}</p>
+            {step.documentId && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Mã chứng từ kỹ thuật</summary>
+              <span className="break-all">{step.documentId}</span></details>}
           </div>
         </li>)}
       </ol>
