@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client";
 
+import { emitTradingChanged } from "@/app/lib/trading-events";
+
 const ACCESS_KEY = "nexora.access_token";
 const REFRESH_KEY = "nexora.refresh_token";
 
@@ -86,10 +88,16 @@ function redirectToLogin(): void {
 }
 
 /** Browser fetch to gateway `/api/v1/*` with Bearer token (D04). */
-export async function adminApi(
-  path: string,
-  init: RequestInit = {},
-): Promise<Response> {
+export async function adminApi(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await sendAdminApi(path, init);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (res.ok && method !== "GET" && method !== "HEAD" && path.startsWith("/api/v1/")) {
+    emitTradingChanged();
+  }
+  return res;
+}
+
+async function sendAdminApi(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = getAdminAccessToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);

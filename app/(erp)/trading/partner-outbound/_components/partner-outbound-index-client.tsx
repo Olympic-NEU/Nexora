@@ -10,7 +10,7 @@ import { PageHeader } from "@/app/components/ui/page-header";
 import { useT } from "@/app/i18n/LocaleProvider";
 import { adminApi } from "@/app/lib/admin-api";
 import { toastError } from "@/app/lib/toast";
-import { useRefreshOnFocus } from "@/app/lib/use-refresh-on-focus";
+import { useTradingSync } from "@/app/lib/use-trading-sync";
 import {
   type IssueDocument,
   responseError,
@@ -60,7 +60,7 @@ export function PartnerOutboundIndexClient() {
     };
   }, [load, t]);
 
-  useRefreshOnFocus(() =>
+  useTradingSync(() =>
     load().catch((err: Error) => {
       setError(err.message);
     }),

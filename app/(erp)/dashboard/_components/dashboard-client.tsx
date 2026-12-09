@@ -304,7 +304,7 @@ export function DashboardClient() {
               ))}
             </div>
             <Button variant="outline" size="sm" asChild>
-              <Link href="/orders/new">
+              <Link href="/pos">
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                 {t("dashboard.quickNewOrder")}
               </Link>
