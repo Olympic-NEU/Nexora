@@ -2,6 +2,8 @@
 
 **Nền tảng mã nguồn mở giúp các doanh nghiệp trong cùng chuỗi cung ứng truy xuất nguồn gốc hàng hóa liên doanh nghiệp.** Mỗi doanh nghiệp tự vận hành (self-hosted) và giữ cơ sở dữ liệu riêng; đối tác trao đổi sự kiện truy xuất với nhau qua API có xác thực, đi qua API Gateway. Phần quản lý sản phẩm, lô, kho và chứng từ là nguồn sinh ra dữ liệu truy xuất.
 
+![Kiến trúc 3 tầng của Nexora](./public/assets/Nexora_3Tang.png)
+
 Hai điểm khác biệt:
 
 1. **Private Database** — dữ liệu của doanh nghiệp nào do doanh nghiệp đó giữ (một instance = một PostgreSQL).
