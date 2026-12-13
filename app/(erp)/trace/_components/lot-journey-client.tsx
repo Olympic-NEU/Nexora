@@ -7,7 +7,7 @@ import { adminApi } from "@/app/lib/admin-api";
 
 type Node = { eventId: string; eventType: string; occurredAt: string;
   verificationState: string; issuerInstanceId: string; batchId: string | null; depth: number;
-  source: { documentId: string | null } };
+  source: { documentId: string | null }; synthetic?: boolean };
 type Graph = { nodes: Node[]; edges: { fromEventId: string; toEventId?: string;
   missingRef?: { issuerInstanceId: string }; relation: string }[];
   gaps: { reason: string }[]; nextCursor?: string; truncated: boolean; asOf: string;
@@ -123,8 +123,31 @@ export function LotJourneyClient({
     finally { setLoadingMore(false); }
   }
 
-  const nodes = [...(graph?.nodes ?? [])].sort((a, b) =>
-    a.occurredAt.localeCompare(b.occurredAt) || a.eventId.localeCompare(b.eventId));
+  const nodes = (() => {
+    const localNodes = graph?.nodes ?? [];
+    if (!graph?.custodyTrail?.length) return [...localNodes].sort((a, b) =>
+      a.occurredAt.localeCompare(b.occurredAt) || a.eventId.localeCompare(b.eventId));
+
+    // A federated transfer carries the verified custody trail in its envelope.
+    // The backward graph contains only local/projected events, so include the
+    // carried hops in the timeline as partner-asserted transfer events too.
+    const localDocuments = new Set(localNodes.map((node) => node.source.documentId).filter(Boolean));
+    const carriedNodes: Node[] = graph.custodyTrail
+      .filter((hop) => hop.transferId && !localDocuments.has(hop.transferId))
+      .map((hop) => ({
+        eventId: `custody-${hop.transferId}`,
+        eventType: "trading.transfer.confirmed.v1",
+        occurredAt: hop.occurredAt,
+        verificationState: "partner_asserted",
+        issuerInstanceId: hop.issuerInstanceId,
+        batchId: null,
+        depth: 0,
+        source: { documentId: hop.transferId },
+        synthetic: true,
+      }));
+    return [...localNodes, ...carriedNodes].sort((a, b) =>
+      a.occurredAt.localeCompare(b.occurredAt) || a.eventId.localeCompare(b.eventId));
+  })();
   const carriedHistory = Boolean(graph?.custodyTrail?.length && graph.currentInstanceId);
   const route = graph ? carriedHistory
     ? [...graph.custodyTrail.map((hop) => ({ issuer: hop.issuerInstanceId, missing: false })),
@@ -167,18 +190,33 @@ export function LotJourneyClient({
     const actorName = graph?.participantNames[node.issuerInstanceId] ?? "Đơn vị chưa rõ tên";
     const currentName = graph?.currentInstanceId ? graph.participantNames[graph.currentInstanceId] : null;
     const isPartnerAnnounce = node.eventType === "transfer.announced.v1" && currentName && actorName !== currentName;
+    const carriedIndex = node.synthetic
+      ? graph?.custodyTrail.findIndex((hop) => hop.transferId === node.source.documentId) ?? -1
+      : -1;
+    const carriedHop = carriedIndex >= 0 ? graph?.custodyTrail[carriedIndex] : undefined;
+    const nextHop = carriedIndex >= 0 ? graph?.custodyTrail[carriedIndex + 1] : undefined;
+    const fromName = carriedHop
+      ? graph?.participantNames[carriedHop.issuerInstanceId] ?? carriedHop.organizationName ?? actorName
+      : actorName;
+    const toIssuer = nextHop?.issuerInstanceId ?? graph?.currentInstanceId ?? "";
+    const toName = (toIssuer && graph?.participantNames[toIssuer]) || nextHop?.organizationName || "Đơn vị tiếp nhận";
     return {
       key: node.eventId,
-      title: isPartnerAnnounce
-        ? `${eventNames[node.eventType]}: ${actorName} → ${currentName}`
-        : (eventNames[node.eventType] ?? "Bước truy xuất"),
-      badge: node.verificationState === "local_verified" ? "Chứng từ tại đơn vị" : "Thông tin từ đối tác",
-      verified: node.verificationState === "local_verified",
+      title: node.synthetic
+        ? `Chuyển hàng: ${fromName} → ${toName}`
+        : isPartnerAnnounce
+          ? `${eventNames[node.eventType]}: ${actorName} → ${currentName}`
+          : (eventNames[node.eventType] ?? "Bước truy xuất"),
+      badge: node.synthetic ? "Lịch sử chặng trước"
+        : node.verificationState === "local_verified" ? "Chứng từ tại đơn vị" : "Thông tin từ đối tác",
+      verified: !node.synthetic && node.verificationState === "local_verified",
       occurredAt: node.occurredAt,
-      location: isPartnerAnnounce ? `${actorName} → ${currentName}` : actorName,
-      detail: linkedIds.has(node.eventId)
-        ? "Có liên kết truy xuất tới bước nguồn"
-        : "Bước trong lịch sử lô; chưa xác nhận liên kết trực tiếp",
+      location: node.synthetic ? `${fromName} → ${toName}`
+        : isPartnerAnnounce ? `${actorName} → ${currentName}` : actorName,
+      detail: node.synthetic ? "Chặng chuyển hàng được đối tác gửi kèm theo đúng lô"
+        : linkedIds.has(node.eventId)
+          ? "Có liên kết truy xuất tới bước nguồn"
+          : "Bước trong lịch sử lô; chưa xác nhận liên kết trực tiếp",
       documentId: node.source.documentId,
     };
   });

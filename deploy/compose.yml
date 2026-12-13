@@ -347,6 +347,11 @@ services:
     depends_on:
       db-migrate:
         condition: service_completed_successfully
+      # The worker sends federation events with receiver-issued M2M clients.
+      # Wait until Keycloak has provisioned those clients, otherwise a fresh
+      # A/B startup can dead-letter the first event as invalid credentials.
+      keycloak-bootstrap:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks: [internal]
